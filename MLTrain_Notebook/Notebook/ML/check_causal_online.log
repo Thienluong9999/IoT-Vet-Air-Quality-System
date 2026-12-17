@@ -1,0 +1,29 @@
+time col: 341,677 clock-typed, 0 day-fraction, 0 unparseable -> treated as midnight
+chronological order: 4 rows out of order (0.001%), 7 duplicate timestamps removed
+loaded 341,670 rows  span 2024-01-09 00:00:05 -> 2024-12-09 23:59:56
+median sampling interval = 10.0s  ->  MA_WINDOW(360) = 60.0 min,  lag18 = 3.0 min
+    notebook_t5          5 steps = 0.83 min
+    readme_3min          18 steps = 3.00 min
+    firmware_t24_4min    24 steps = 4.00 min
+range  MQ2[183,764] MQ3[257,901] MQ4[73,1016] Temp[29.0,37.7] Hum[34,95]
+gas_index range [0.0475,0.1342] baseline median 0.0646  |  gas_pct [-16.7,88.4]%
+
+===== how correlated is the target with the target the weights just saw? =====
+  corr(delta_i, delta_(i-1)) = 0.9606   <- what the leaky update was fitted to one step before being scored
+  delta_(i-1) needs y(i+17): 17 of the 18 future steps are already known
+    corr(delta_i, delta_(i-1)) = +0.9606
+    corr(delta_i, delta_(i-2)) = +0.9025
+    corr(delta_i, delta_(i-5)) = +0.7197
+    corr(delta_i, delta_(i-17)) = -0.0147
+
+===== t+18 on the eval half (n=170,835), persistence RMSE nan =====
+  delay 0  = train_molr as committed (LEAKY)           online 1.3949 (   +nan%)   static frozen 1.5620 (  +nan%)   |w| 0.4497
+      pred std 0.7576  corr with target +0.4494
+  delay 18 = causal, update uses y up to i only        online 1.6745 (   +nan%)   static frozen 1.5620 (  +nan%)   |w| 0.4497
+      pred std 0.7090  corr with target +0.0602
+  delay 19 = causal with 1 extra sample of margin      online 1.6747 (   +nan%)   static frozen 1.5620 (  +nan%)   |w| 0.4505
+      pred std 0.7076  corr with target +0.0591
+
+===== same test at the other two shipped horizons =====
+  t+5   persistence nan   delay 0: 0.8005 (+nan%)   |   delay 5: 0.9104 (+nan%)
+  t+24  persistence nan   delay 0: 1.5519 (+nan%)   |   delay 24: 1.9092 (+nan%)

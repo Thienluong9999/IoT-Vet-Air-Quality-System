@@ -1,0 +1,35 @@
+time col: 341,677 clock-typed, 0 day-fraction, 0 unparseable -> treated as midnight
+chronological order: 4 rows out of order (0.001%), 7 duplicate timestamps removed
+loaded 341,670 rows  span 2024-01-09 00:00:05 -> 2024-12-09 23:59:56
+median sampling interval = 10.0s  ->  MA_WINDOW(360) = 60.0 min,  lag18 = 3.0 min
+    notebook_t5          5 steps = 0.83 min
+    readme_3min          18 steps = 3.00 min
+    firmware_t24_4min    24 steps = 4.00 min
+range  MQ2[183,764] MQ3[257,901] MQ4[73,1016] Temp[29.0,37.7] Hum[34,95]
+
+longest block 2024-09-13 00:00:15 -> 2024-09-30 23:59:53  (149,086 rows at 10s)
+resampled to 30 s: 49,695 rows = 414.1 h
+gas index [0.0000,0.9754]  pct [-98.2,400.0] std 19.018
+correlation on this block at 30 s, unfiltered: r23=0.367 r24=0.344 r34=0.711
+correlation on this block at 30 s, median5:    r23=0.367 r24=0.382 r34=0.784   (report: 0.376 / 0.373 / 0.769)
+
+  --- target = absolute gas index x100 ---
+    persistence RMSE 1.8666
+    AR(1) batch, fit first half of the window   RMSE 1.8749  (-0.45%)   coef 0.98621 c 0.59583
+    MOLR 8 features, LEAKY  update   RMSE 1.7874  (+4.24%)
+    MOLR 8 features, causal update   RMSE 2.0729  (-11.05%)
+    BANG 10 reads: persistence 7.0360 | AR(1) 6.8575 (+2.54%) | MOLR 6.8808 (+2.21%)
+
+  --- target = absolute gas index x1000 ---
+    persistence RMSE 18.6657
+    AR(1) batch, fit first half of the window   RMSE 18.7490  (-0.45%)   coef 0.98621 c 5.95831
+    MOLR 8 features, LEAKY  update   RMSE 17.8739  (+4.24%)
+    MOLR 8 features, causal update   RMSE 20.7287  (-11.05%)
+    BANG 10 reads: persistence 7.0360 | AR(1) 6.8575 (+2.54%) | MOLR 6.8808 (+2.21%)
+
+  --- target = pct change (report §2.2.1) ---
+    persistence RMSE 7.4856
+    AR(1) batch, fit first half of the window   RMSE 7.3386  (+1.96%)   coef 0.93338 c 0.07967
+    MOLR 8 features, LEAKY  update   RMSE 7.0566  (+5.73%)
+    MOLR 8 features, causal update   RMSE 9.0944  (-21.49%)
+    BANG 10 reads: persistence 7.0360 | AR(1) 6.8575 (+2.54%) | MOLR 6.8808 (+2.21%)

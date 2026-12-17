@@ -18,11 +18,38 @@ extern volatile float clean_mq4;
 extern volatile float clean_gas_index;
 extern volatile float clean_gas_index_pct;
 extern volatile float clean_pred_gas_index;
+extern portMUX_TYPE clean_mux;
+extern volatile unsigned long dht_fail_streak;
 
 void TaskCloudCode(void *pvParameters){
   while(true){
     if(WiFi.status() == WL_CONNECTED){
       Serial.println("\n[Core 0] Sending data to Google sheet...");
+
+      // Copy ca cum ra bien cuc bo trong mot critical section. Doc truc tiep tung
+      // volatile thi moi gia tri rieng le deu atomic, nhung ca bo thi khong: Core 1
+      // co the ghi chen vao giua hai lan doc va row upload se tron hai chu ky lay mau.
+      float s_temp, s_humid, s_mq2, s_mq3, s_mq4, s_gas, s_gas_pct, s_pred;
+      int s_cur_level, s_pred_level;
+      taskENTER_CRITICAL(&clean_mux);
+      s_temp = clean_temp;
+      s_humid = clean_humid;
+      s_mq2 = clean_mq2;
+      s_mq3 = clean_mq3;
+      s_mq4 = clean_mq4;
+      s_gas = clean_gas_index;
+      s_gas_pct = clean_gas_index_pct;
+      s_pred = clean_pred_gas_index;
+      s_cur_level = cur_alarm_level;
+      s_pred_level = pred_alarm_level;
+      taskEXIT_CRITICAL(&clean_mux);
+
+      unsigned long s_dht_fail = dht_fail_streak;
+      if(s_dht_fail > 0){
+        Serial.print("[CORE 0] WARNING: DHT11 stale for ");
+        Serial.print(s_dht_fail);
+        Serial.println(" consecutive samples - temp/humid below are held values.");
+      }
 
       //====TLS install & connecting to GG Sheet====
       WiFiClientSecure client;
@@ -32,16 +59,16 @@ void TaskCloudCode(void *pvParameters){
 
       HTTPClient httpGG;
       String urlGG= ggScript +
-                    "?temp=" + String(clean_temp, 2) +
-                    "&humid=" + String(clean_humid, 2) +
-                    "&mq2_raw=" + String((int)round(clean_mq2)) +
-                    "&mq3_raw=" + String((int)round(clean_mq3)) +
-                    "&mq4_raw=" + String((int)round(clean_mq4)) +
-                    "&gas_index=" + String(clean_gas_index, 4) +
-                    "&gas_index_pct=" + String(clean_gas_index_pct, 2) +
-                    "&pred_gas_index=" + String(clean_pred_gas_index, 2) +
-                    "&cur_level=L" + String(cur_alarm_level) +
-                    "&pred_level=L" + String(pred_alarm_level);
+                    "?temp=" + String(s_temp, 2) +
+                    "&humid=" + String(s_humid, 2) +
+                    "&mq2_raw=" + String((int)round(s_mq2)) +
+                    "&mq3_raw=" + String((int)round(s_mq3)) +
+                    "&mq4_raw=" + String((int)round(s_mq4)) +
+                    "&gas_index=" + String(s_gas, 4) +
+                    "&gas_index_pct=" + String(s_gas_pct, 2) +
+                    "&pred_gas_index=" + String(s_pred, 2) +
+                    "&cur_level=L" + String(s_cur_level) +
+                    "&pred_level=L" + String(s_pred_level);
 
       httpGG.begin(client, urlGG);
       httpGG.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);

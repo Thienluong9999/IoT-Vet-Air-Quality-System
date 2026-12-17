@@ -1,0 +1,119 @@
+time col: 341,677 clock-typed, 0 day-fraction, 0 unparseable -> treated as midnight
+chronological order: 4 rows out of order (0.001%), 7 duplicate timestamps removed
+loaded 341,670 rows  span 2024-01-09 00:00:05 -> 2024-12-09 23:59:56
+median sampling interval = 10.0s  ->  MA_WINDOW(360) = 60.0 min,  lag18 = 3.0 min
+    notebook_t5          5 steps = 0.83 min
+    readme_3min          18 steps = 3.00 min
+    firmware_t24_4min    24 steps = 4.00 min
+range  MQ2[183,764] MQ3[257,901] MQ4[73,1016] Temp[29.0,37.7] Hum[34,95]
+
+===== 1. INTEGRITY =====
+span 2024-01-09 00:00:05 -> 2024-12-09 23:59:56  = 336.0 days
+rows 341,670  expected at 10s 2,903,040  coverage 11.77%  missing ~2,561,370 samples = 7114.9 h
+  gaps >1.5x cadence    3,753 events   lost 7146.42 h   max 43200.2 min
+  gaps >60 s               90 events   lost 7125.12 h   max 43200.2 min
+  gaps >10 min             17 events   lost 7122.22 h   max 43200.2 min
+  gaps >1 h                16 events   lost 7121.98 h   max 43200.2 min
+  gaps >1 day              13 events   lost 7101.54 h   max 43200.2 min
+  largest gaps: 2024-10-09 720.00h, 2024-07-10 696.01h, 2024-11-09 696.01h, 2024-01-10 696.00h, 2024-03-10 696.00h, 2024-05-10 696.00h, 2024-06-10 672.00h, 2024-04-10 672.00h
+  per-month rows (share of that month's ideal 30-day count):
+    2024-01   17,815     6.7%
+    2024-02   17,871     7.1%
+    2024-03   17,951     6.7%
+    2024-04   17,484     6.7%
+    2024-05   17,689     6.6%
+    2024-06   17,670     6.8%
+    2024-07   17,281     6.5%
+    2024-08   36,791    13.7%
+    2024-09  158,114    61.0%
+    2024-10    8,955     3.3%
+    2024-11    7,869     3.0%
+    2024-12    6,180     2.3%
+  months present: 12 of the 12 the span implies
+  per-channel:
+    MQ2          min   183.00 max   764.00 mean   302.55 std   40.31 | zeros     0  full-scale     0  distinct    373  longest identical run   124 samples (20.7 min) at row 25,365
+    MQ3          min   257.00 max   901.00 mean   390.58 std   39.26 | zeros     0  full-scale     0  distinct    436  longest identical run    49 samples (8.2 min) at row 259,322
+    MQ4          min    73.00 max  1016.00 mean    97.56 std   10.81 | zeros     0  full-scale     0  distinct    105  longest identical run   185 samples (30.8 min) at row 143,014
+    Temperature  min    29.00 max    37.70 mean    33.78 std    0.79 | zeros     0  full-scale     0  distinct     88  longest identical run   213 samples (35.5 min) at row 1,013
+    Humidity     min    34.00 max    95.00 mean    53.68 std    6.49 | zeros     0  full-scale     0  distinct     59  longest identical run 3,641 samples (606.8 min) at row 186,819
+  DHT11 sanity: temp outside [0,50]C 0  humidity outside [20,95]% 0  humidity integer-valued 341,670/341,670
+gas_index range [0.0475,0.1342] baseline median 0.0646  |  gas_pct [-16.7,88.4]%
+
+===== 2. DRIFT / STATIONARITY =====
+           MQ2    MQ3    MQ4  Temperature  Humidity  gas_index
+month                                                         
+2024-01  283.0  378.0   85.0         34.0      59.0      0.060
+2024-02  293.0  359.0   83.0         33.9      59.0      0.060
+2024-03  296.0  365.0   84.0         34.1      54.0      0.061
+2024-04  296.0  390.0   89.0         33.6      46.0      0.063
+2024-05  291.0  392.0   92.0         33.9      43.0      0.066
+2024-06  299.0  413.0   95.0         35.1      45.0      0.067
+2024-07  314.0  407.0   96.0         35.2      50.0      0.068
+2024-08  270.0  354.0   84.0         34.2      55.0      0.059
+2024-09  312.0  396.0  106.0         34.0      55.0      0.067
+2024-10  323.0  402.0  101.0         33.7      56.0      0.067
+2024-11  321.0  379.0   99.0         33.5      56.0      0.064
+2024-12  344.0  400.0  103.0         33.4      60.0      0.068
+  MQ2         first-month median  283.000 -> last-month  344.000   drift  +21.55%
+  MQ3         first-month median  378.000 -> last-month  400.000   drift   +5.82%
+  MQ4         first-month median   85.000 -> last-month  103.000   drift  +21.18%
+  gas_index   first-month median    0.060 -> last-month    0.068   drift  +13.82%
+  r(MQ2,MQ3)=0.129 r(MQ2,MQ4)=0.524 r(MQ3,MQ4)=0.683   [first half]
+  r(MQ2,MQ3)=0.340 r(MQ2,MQ4)=0.294 r(MQ3,MQ4)=0.703   [second half]
+  r(MQ2,MQ3)=0.205 r(MQ2,MQ4)=0.557 r(MQ3,MQ4)=0.595   [first 30 days]
+  r(MQ2,MQ3)=0.407 r(MQ2,MQ4)=-0.126 r(MQ3,MQ4)=0.308   [after 30 days]
+  gas_pct std first half 2.448  second half 2.541
+
+===== K-Means k=4 on gas_index_pct =====
+  L0 centroid =   -3.625%   samples = 36,712
+  L1 centroid =    0.114%   samples = 287,325
+  L2 centroid =    5.247%   samples = 17,149
+  L3 centroid =   34.254%   samples = 484
+  boundaries: L0<= -1.8% | L1 <= 2.7% | L2 <= 19.8% | L3 >
+  silhouette = 0.6776  (firmware currently uses -13.1 / 33.1 / 176.9)
+
+===== 3. LABEL BALANCE =====
+  L0:   36,712 samples  10.745%   = 101.98 h of the year
+  L1:  287,325 samples  84.094%   = 798.12 h of the year
+  L2:   17,149 samples   5.019%   =  47.64 h of the year
+  L3:      484 samples   0.142%   =   1.34 h of the year
+  L2+ episodes: 330 runs, 48.98 h total, median length 21 samples (3.5 min), p90 153
+  L3  episodes: 18 runs, 1.34 h total, median length 20 samples (3.2 min), p90 57
+  L3 alone: the k=4 upper boundary rests on 484 samples in 18 runs -> 27 samples per run on average
+  gas_pct quantiles: p0.5=-7.694  p1=-6.098  p5=-3.130  p25=-0.597  p50=-0.014  p75=0.557  p95=2.740  p99=7.552  p99.9=23.165
+  hourly mean gas_pct (diurnal):
+    00h:+0.21  01h:-0.19  02h:-0.11  03h:-0.12  04h:-0.12  05h:-0.37  06h:-0.94  07h:+0.39  08h:+0.62  09h:-0.26  10h:-0.16  11h:+0.40  12h:-0.26  13h:+0.05  14h:-0.12  15h:-0.14  16h:+1.62  17h:+0.13  18h:-0.42  19h:+0.20  20h:+0.24  21h:-0.17  22h:+0.08  23h:-0.04
+
+===== 5. TD1 vs TD3 (why TD1 cannot validate TD3 thresholds) =====
+  TD1_p1: 78,215 rows
+    MQ2          TD3 median    304.0 iqr    57.0   |   TD1 median    856.0 iqr    89.0   shift  +181.6%
+    MQ3          TD3 median    390.0 iqr    54.0   |   TD1 median   1051.0 iqr   187.0   shift  +169.5%
+    MQ4          TD3 median     97.0 iqr    16.0   |   TD1 median   1531.0 iqr   295.0   shift +1478.4%
+    Temperature  TD3 median     34.0 iqr     1.0   |   TD1 median     31.5 iqr     1.2   shift    -7.4%
+    Humidity     TD3 median     55.0 iqr     7.0   |   TD1 median     61.0 iqr     8.0   shift   +10.9%
+  TD1_p2: 72,858 rows
+    MQ2          TD3 median    304.0 iqr    57.0   |   TD1 median    946.0 iqr    50.0   shift  +211.2%
+    MQ3          TD3 median    390.0 iqr    54.0   |   TD1 median   1145.0 iqr   126.0   shift  +193.6%
+    MQ4          TD3 median     97.0 iqr    16.0   |   TD1 median   1635.0 iqr   204.0   shift +1585.6%
+    Temperature  TD3 median     34.0 iqr     1.0   |   TD1 median     32.3 iqr     1.3   shift    -5.0%
+    Humidity     TD3 median     55.0 iqr     7.0   |   TD1 median     41.0 iqr     8.0   shift   -25.5%
+
+===== 4. PREDICTABILITY: is 10.59% the data's ceiling or the fit's? =====
+  t+5 (0.8 min)  persistence RMSE 0.8490
+    offline LS on first half   RMSE 0.8465  improvement  +0.29%  |w| 0.5120
+    online SGD x1  pass       RMSE 0.8541  improvement  -0.61%  |w| 0.3320  bias +0.0093
+    online SGD x3  pass       RMSE 0.8541  improvement  -0.61%  |w| 0.3320  bias +0.0093
+    online SGD x10 pass       RMSE 0.8541  improvement  -0.61%  |w| 0.3320  bias +0.0093
+    target delta: std 0.849  p0.5=-1.315  p1=-0.889  p5=-0.345  p25=-0.109  p50=0.002  p75=0.106  p95=0.304  p99=0.752  p99.9=5.126
+  t+18 (3.0 min)  persistence RMSE 1.5602
+    offline LS on first half   RMSE 1.5544  improvement  +0.37%  |w| 0.6520
+    online SGD x1  pass       RMSE 1.5620  improvement  -0.12%  |w| 0.4497  bias +0.0335
+    online SGD x3  pass       RMSE 1.5620  improvement  -0.12%  |w| 0.4497  bias +0.0335
+    online SGD x10 pass       RMSE 1.5620  improvement  -0.12%  |w| 0.4497  bias +0.0335
+    target delta: std 1.560  p0.5=-3.711  p1=-2.503  p5=-0.873  p25=-0.167  p50=0.004  p75=0.166  p95=0.764  p99=2.201  p99.9=12.596
+  t+24 (4.0 min)  persistence RMSE 1.7809
+    offline LS on first half   RMSE 1.7730  improvement  +0.44%  |w| 0.6575
+    online SGD x1  pass       RMSE 1.7809  improvement  +0.00%  |w| 0.4516  bias +0.0423
+    online SGD x3  pass       RMSE 1.7809  improvement  +0.00%  |w| 0.4516  bias +0.0423
+    online SGD x10 pass       RMSE 1.7809  improvement  +0.00%  |w| 0.4516  bias +0.0423
+    target delta: std 1.781  p0.5=-4.504  p1=-3.062  p5=-1.076  p25=-0.196  p50=0.005  p75=0.194  p95=0.957  p99=2.861  p99.9=13.856

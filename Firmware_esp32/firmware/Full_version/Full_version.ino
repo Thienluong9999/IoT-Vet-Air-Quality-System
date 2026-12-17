@@ -27,16 +27,35 @@ MQ_DATA mSensor[3]={{0,33},{0,34},{0,35}}; //MQ2,3,4
 
 TaskHandle_t TaskCloud;
 
+// So lan doc DHT11 tra ve NaN lien tiep. Du lieu train (TD3) co mot doan humidity
+// dung im mot gia tri 3,641 mau = 10.1 gio ma khong co dau hieu nao, vi code cu
+// giu gia tri cu roi van upload. Bien nay khong doi schema cua Sheet, chi de canh
+// bao tren Serial khi cam bien chet.
+volatile unsigned long dht_fail_streak = 0;
+
+// Chu ky lay mau. Du lieu train (TD1/TD3) co median gap = 10.0 giay,
+// nen MA_WINDOW=360 = 60 phut va horizon t+18 = 3.0 phut trong ML_core1.ino
+// chi dung neu vong lap chay dung 10 giay/mau.
+#define SAMPLE_PERIOD_MS 10000UL
+
 
 void setup() {
   Serial.begin(115200);
   dht.begin();
 
+  // Toan bo pipeline chia ADC cho 4095, nen do phan giai va dai dien ap phai dat
+  // tuong minh: mac dinh cua chung doi theo version core (ADC_0db o core 1.x,
+  // ADC_11db tu core 2.x) va doi dai dien ap la doi thang do cua ca mo hinh.
+  // MQ2/MQ3/MQ4 o GPIO33/34/35 = ADC1_CH5/CH6/CH7, cung ADC1 nen khong xung WiFi.
+  analogReadResolution(12);
+  analogSetAttenuation(ADC_11db);
+
   //=====setup WiFi========
   WiFiManager wm;
 
-  //turn on this if you want to clear old AP
-  wm.resetSettings();
+  //Xoa mang WiFi da luu de bat lai AP. Giu lai thi ESP32 tu vao mang cu,
+  //nen chi bat khi thuc su muon cap nhat lai WiFi.
+  //wm.resetSettings();
 
   Serial.println("Initial Acces point...");
   bool res=wm.autoConnect("ESP32_AirQuality", "12345678");
@@ -65,17 +84,35 @@ void loop() {
   float t=dht.readTemperature();
   float h=dht.readHumidity();
 
-  if(!isnan(t) && !isnan(h)){
+  // Khong duoc chi check NaN. Doc hong cua DHT11 tra ve 0/0 (8 row nhu vay trong
+  // Dashboard/database, ke ca row dau tien ngay 03/09) hoac muoi that nhu humid=5
+  // o row cuoi ngay 09/11 tru khi may im lang - ma isnan(0.0) = false nen no lot
+  // qua roi duoc giu lai nhu gia tri that. Rang vat ly cua DHT11 la 0-50 do C va
+  // 20-95% RH, cung nguong ma MLTrain_Notebook/.../audit_dataset.py dung.
+  if(t>=0.0f && t<=50.0f && h>=20.0f && h<=95.0f){
     dSensor.temper=t;
     dSensor.humid=h;
+    dht_fail_streak=0;
+  }else{
+    // Van phai giu gia tri cu: neu bo mau nay thi index cua buffer lech voi 3 con MQ,
+    // va mot cam bien treo thi z-score tu ve 0 dung nhu pipeline train da lam.
+    // Chi them canh bao de khong ai phai doan nhu trong TD3 nua.
+    dht_fail_streak = dht_fail_streak + 1;
+    if(dht_fail_streak==1 || dht_fail_streak%36==0){
+      Serial.print("[DHT] read FAILED, holding last value. streak=");
+      Serial.print(dht_fail_streak);
+      Serial.print(" (~");
+      Serial.print(dht_fail_streak*SAMPLE_PERIOD_MS/60000UL);
+      Serial.println(" min stale)");
+    }
   }
-  mSensor[0].analogVal = analogRead(33); //MQ2
-  mSensor[1].analogVal = analogRead(34); //MQ3
-  mSensor[2].analogVal = analogRead(35); //MQ4
+  for(int i=0;i<3;i++){
+    mSensor[i].analogVal = analogRead(mSensor[i].PIN);
+  }
 
   //call ML to predict
   runMachineLearning();
 
-  delay(1000);
+  delay(SAMPLE_PERIOD_MS);
 
 }

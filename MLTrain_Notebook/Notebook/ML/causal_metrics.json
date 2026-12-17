@@ -1,0 +1,206 @@
+{
+ "t+5": {
+  "persistence": {
+   "rmse": 0.849,
+   "improvement_pct": 0.0,
+   "level_accuracy": 0.9797,
+   "alarm_precision": 0.9187,
+   "alarm_recall": 0.9187,
+   "n_pred_alarms": 9162
+  },
+  "leaky online (committed)": {
+   "rmse": 0.8005,
+   "improvement_pct": 5.71,
+   "level_accuracy": 0.9766,
+   "alarm_precision": 0.9091,
+   "alarm_recall": 0.9131,
+   "n_pred_alarms": 9203
+  },
+  "causal online (delay 5)": {
+   "rmse": 0.9104,
+   "improvement_pct": -7.24,
+   "level_accuracy": 0.9754,
+   "alarm_precision": 0.9039,
+   "alarm_recall": 0.9089,
+   "n_pred_alarms": 9212
+  },
+  "frozen static (firmware)": {
+   "rmse": 0.8541,
+   "improvement_pct": -0.61,
+   "level_accuracy": 0.9785,
+   "alarm_precision": 0.919,
+   "alarm_recall": 0.9128,
+   "n_pred_alarms": 9100
+  },
+  "lead_time": {
+   "persistence": {
+    "n_L2_onsets": 170,
+    "n_missed": 106,
+    "detected_pct": 37.6,
+    "median_lead_s": 590.0,
+    "p25_lead_s": 330.0,
+    "p75_lead_s": 600.0
+   },
+   "leaky online": {
+    "n_L2_onsets": 170,
+    "n_missed": 96,
+    "detected_pct": 43.5,
+    "median_lead_s": 545.0,
+    "p25_lead_s": 245.0,
+    "p75_lead_s": 600.0
+   },
+   "causal online": {
+    "n_L2_onsets": 170,
+    "n_missed": 98,
+    "detected_pct": 42.4,
+    "median_lead_s": 555.0,
+    "p25_lead_s": 282.5,
+    "p75_lead_s": 600.0
+   },
+   "frozen static": {
+    "n_L2_onsets": 170,
+    "n_missed": 110,
+    "detected_pct": 35.3,
+    "median_lead_s": 600.0,
+    "p25_lead_s": 350.0,
+    "p75_lead_s": 600.0
+   }
+  }
+ },
+ "t+18": {
+  "persistence": {
+   "rmse": 1.5602,
+   "improvement_pct": 0.0,
+   "level_accuracy": 0.9463,
+   "alarm_precision": 0.7771,
+   "alarm_recall": 0.7771,
+   "n_pred_alarms": 9162
+  },
+  "leaky online (committed)": {
+   "rmse": 1.3949,
+   "improvement_pct": 10.59,
+   "level_accuracy": 0.942,
+   "alarm_precision": 0.7795,
+   "alarm_recall": 0.7912,
+   "n_pred_alarms": 9299
+  },
+  "causal online (delay 18)": {
+   "rmse": 1.6745,
+   "improvement_pct": -7.33,
+   "level_accuracy": 0.9338,
+   "alarm_precision": 0.7408,
+   "alarm_recall": 0.7606,
+   "n_pred_alarms": 9408
+  },
+  "frozen static (firmware)": {
+   "rmse": 1.562,
+   "improvement_pct": -0.12,
+   "level_accuracy": 0.9451,
+   "alarm_precision": 0.778,
+   "alarm_recall": 0.7737,
+   "n_pred_alarms": 9112
+  },
+  "lead_time": {
+   "persistence": {
+    "n_L2_onsets": 170,
+    "n_missed": 104,
+    "detected_pct": 38.8,
+    "median_lead_s": 565.0,
+    "p25_lead_s": 292.5,
+    "p75_lead_s": 600.0
+   },
+   "leaky online": {
+    "n_L2_onsets": 170,
+    "n_missed": 97,
+    "detected_pct": 42.9,
+    "median_lead_s": 520.0,
+    "p25_lead_s": 250.0,
+    "p75_lead_s": 600.0
+   },
+   "causal online": {
+    "n_L2_onsets": 170,
+    "n_missed": 99,
+    "detected_pct": 41.8,
+    "median_lead_s": 510.0,
+    "p25_lead_s": 300.0,
+    "p75_lead_s": 600.0
+   },
+   "frozen static": {
+    "n_L2_onsets": 170,
+    "n_missed": 107,
+    "detected_pct": 37.1,
+    "median_lead_s": 570.0,
+    "p25_lead_s": 305.0,
+    "p75_lead_s": 600.0
+   }
+  }
+ },
+ "t+24": {
+  "persistence": {
+   "rmse": 1.7809,
+   "improvement_pct": 0.0,
+   "level_accuracy": 0.9345,
+   "alarm_precision": 0.7271,
+   "alarm_recall": 0.7271,
+   "n_pred_alarms": 9162
+  },
+  "leaky online (committed)": {
+   "rmse": 1.5519,
+   "improvement_pct": 12.86,
+   "level_accuracy": 0.9293,
+   "alarm_precision": 0.7318,
+   "alarm_recall": 0.7493,
+   "n_pred_alarms": 9381
+  },
+  "causal online (delay 24)": {
+   "rmse": 1.9092,
+   "improvement_pct": -7.21,
+   "level_accuracy": 0.916,
+   "alarm_precision": 0.6753,
+   "alarm_recall": 0.7039,
+   "n_pred_alarms": 9550
+  },
+  "frozen static (firmware)": {
+   "rmse": 1.7809,
+   "improvement_pct": 0.0,
+   "level_accuracy": 0.933,
+   "alarm_precision": 0.7286,
+   "alarm_recall": 0.7257,
+   "n_pred_alarms": 9126
+  },
+  "lead_time": {
+   "persistence": {
+    "n_L2_onsets": 170,
+    "n_missed": 105,
+    "detected_pct": 38.2,
+    "median_lead_s": 510.0,
+    "p25_lead_s": 260.0,
+    "p75_lead_s": 600.0
+   },
+   "leaky online": {
+    "n_L2_onsets": 170,
+    "n_missed": 99,
+    "detected_pct": 41.8,
+    "median_lead_s": 540.0,
+    "p25_lead_s": 275.0,
+    "p75_lead_s": 600.0
+   },
+   "causal online": {
+    "n_L2_onsets": 170,
+    "n_missed": 105,
+    "detected_pct": 38.2,
+    "median_lead_s": 550.0,
+    "p25_lead_s": 290.0,
+    "p75_lead_s": 600.0
+   },
+   "frozen static": {
+    "n_L2_onsets": 170,
+    "n_missed": 108,
+    "detected_pct": 36.5,
+    "median_lead_s": 525.0,
+    "p25_lead_s": 287.5,
+    "p75_lead_s": 600.0
+   }
+  }
+ }
+}

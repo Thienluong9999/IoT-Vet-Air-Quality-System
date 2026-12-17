@@ -1,0 +1,30 @@
+time col: 341,677 clock-typed, 0 day-fraction, 0 unparseable -> treated as midnight
+chronological order: 4 rows out of order (0.001%), 7 duplicate timestamps removed
+loaded 341,670 rows  span 2024-01-09 00:00:05 -> 2024-12-09 23:59:56
+median sampling interval = 10.0s  ->  MA_WINDOW(360) = 60.0 min,  lag18 = 3.0 min
+    notebook_t5          5 steps = 0.83 min
+    readme_3min          18 steps = 3.00 min
+    firmware_t24_4min    24 steps = 4.00 min
+range  MQ2[183,764] MQ3[257,901] MQ4[73,1016] Temp[29.0,37.7] Hum[34,95]
+gas_index range [0.0475,0.1342] baseline median 0.0646  |  gas_pct [-16.7,88.4]%
+
+frozen firmware weights: sum|w| 0.4497  bias +0.033451  bounds [-1.76, 2.68, 19.75]
+
+delta = w.x + b over the eval half: std 0.1085  min -3.788  max +3.768  gas_pct std 2.541
+max() changes the output on 1,190 of 170,817 samples (0.697%)  lowered 0
+
+===== scored against ACTUAL level at t (now) =====
+  A current level only     level acc  99.55%   L2+ P 0.9820 R 0.9821 F1 0.9820   alarms raised  9,163
+  B forecast level only    level acc  98.65%   L2+ P 0.9598 R 0.9546 F1 0.9572   alarms raised  9,112
+  C max(A,B) = firmware    level acc  98.95%   L2+ P 0.9585 R 0.9832 F1 0.9707   alarms raised  9,398
+
+===== scored against ACTUAL level at t+18 (3 min ahead) =====
+  A current level only     level acc  94.43%   L2+ P 0.7686 R 0.7687 F1 0.7687   alarms raised  9,163
+  B forecast level only    level acc  94.10%   L2+ P 0.7606 R 0.7565 F1 0.7586   alarms raised  9,112
+  C max(A,B) = firmware    level acc  94.23%   L2+ P 0.7547 R 0.7742 F1 0.7643   alarms raised  9,398
+
+===== level distribution over the whole file =====
+  raw current (no debounce)    L0 10.714%  L1 84.125%  L2  5.020%  L3  0.142%   L2+  5.161%
+  A current, debounce 2        L0 10.714%  L1 84.124%  L2  5.020%  L3  0.142%   L2+  5.162%
+  B forecast, debounce 3       L0 10.337%  L1 84.562%  L2  4.960%  L3  0.141%   L2+  5.101%
+  C max(A,B)                   L0 10.190%  L1 84.522%  L2  5.142%  L3  0.147%   L2+  5.288%

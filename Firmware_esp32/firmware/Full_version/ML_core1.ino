@@ -4,22 +4,38 @@
 
 //=======Local variable=======
 
-#define ESP_VAL 0.01f // Đã cập nhật theo bản Python mới nhất (EPS = 0.01)
+// EPS khớp với EPS = 1e-8 trong pipeline train. KHONG duoc dat 0.01:
+// baseline gas_index chi ~0.0646 nen 0.01 = 15% mau so, gas_index_pct bi
+// nen 13.4% va toan bo weights/nguong mat hieu luc.
+#define ESP_VAL 1e-8f
 
 //weight and b for MOLR (8 đặc trưng: 4 lag Gas_Index + Temp + Humid + 2 chu kỳ giờ)
+// Retrain TD3 (341,670 mau @10s), horizon t+18 = 3.0 phut, SGD online lr=0.001, ridge 0.01
+// Nguon: MLTrain_Notebook/Notebook/ML/retrain_gas_index.py -> retrain_report.json["weights"]["readme_3min"]
+//
+// pred_alarm_level KHONG phai la canh bao som 3 phut. Vong train goc cap nhat w o
+// buoc i bang target y(i+H)-y(i), tuc la da nhin thay H-1 mau tuong lai, nen con so
+// "+10.59% tot hon persistence" la lookahead. Hoan moi update tre H mau (causal) thi
+// mo hinh kem persistence 7.3% o t+18. Ban than bo trong so frozen duoi day cham
+// -0.12% (level acc 94.51% vs 94.63% cua persistence), va fit leaky hay fit causal
+// deu ra dung mot bo (sum|w| = 0.4497, bias = +0.033451) vi ca hai ap dung cung mot
+// chuoi update, chi lech nhau H buoc cuoi. Doc pred_alarm_level la "muc hien tai, co tre".
+// Kiem chung: MLTrain_Notebook/Notebook/ML/check_causal_metrics.py, export_causal_weights.py
 float w[8] = {
-     -0.520276f, // w[ 0]: Gas_Index_pct_change_lag0_zscore
-      0.189528f, // w[ 1]: Gas_Index_pct_change_lag1_zscore
-     -0.045490f, // w[ 2]: Gas_Index_pct_change_lag6_zscore
-      0.175652f, // w[ 3]: Gas_Index_pct_change_lag18_zscore
-      0.280220f, // w[ 4]: Temperature_zscore
-     -0.520011f, // w[ 5]: Humidity_zscore
-      0.006831f, // w[ 6]: Hour_sin
-      0.026873f  // w[ 7]: Hour_cos
+     -0.183024f, // w[ 0]: Gas_Index_pct_change_lag0_zscore
+      0.090484f, // w[ 1]: Gas_Index_pct_change_lag1_zscore
+      0.048896f, // w[ 2]: Gas_Index_pct_change_lag6_zscore
+     -0.009283f, // w[ 3]: Gas_Index_pct_change_lag18_zscore
+      0.030031f, // w[ 4]: Temperature_zscore
+      0.005378f, // w[ 5]: Humidity_zscore
+      0.067828f, // w[ 6]: Hour_sin
+      0.014810f  // w[ 7]: Hour_cos
 };
-float bias = 0.041760f; // Hệ số lệch b từ mô hình Python
-float learning_rate = 0.001;
-float l2_lambda = 0.01;
+float bias = 0.033451f; // Hệ số lệch b từ mô hình Python
+
+// Horizon cua MOLR la t+18 mau. SAMPLE_PERIOD_MS = 10000 (Full_version.ino)
+// nen 18 mau = 3.0 phut. Doi cadence thi phai doi luon weight va WARMUP_SAMPLES.
+#define WARMUP_SAMPLES  360   // 360 lan ghi dau tien moi lap day ca 360 slot
 
 //data structure for sensor
 struct SensorBuffer{
@@ -72,6 +88,12 @@ volatile float clean_mq4 = 0.0;
 volatile float clean_gas_index = 0.0;
 volatile float clean_gas_index_pct = 0.0;
 volatile float clean_pred_gas_index = 0.0;
+
+// Core 0 doc cum bien tren trong luc core 1 dang ghi. Tung bien float/int doc-ghi
+// atomic, nhung ca CUM thi khong: mot row upload co the lay temp cua chu ky nay va
+// MQ cua chu ky khac. Toan bo cum duoc day di trong mot critical section o cuoi
+// runMachineLearning(), va core 0 copy ra bien cuc bo roi moi dung.
+portMUX_TYPE clean_mux = portMUX_INITIALIZER_UNLOCKED;
 
 
 //==========HELPER FUNCTIONS=========
@@ -188,17 +210,22 @@ float processSensor(float new_val, SensorBuffer &buf){
   return zscore;
 }
 
-//3. get K-means lable (Bảng ngưỡng mới 01/09 - 30/09)
+//3. get K-means lable
+// Nguong = midpoint cua 4 centroid K-Means (k=4) training tren gas_index_pct TD3:
+//   centroid L0..L3 = -3.625 / 0.114 / 5.247 / 34.254  (silhouette 0.678)
+//   -> boundary     = -1.8  / 2.7  / 19.8
+// Ban cu dung -13.1 / 33.1 / 176.9: 176.9 khong the dat vi ca database chi toi 88.4%,
+// va 33.1 la centroid L3 chu khong phai midpoint.
 int getKMeansLable(const float& pct){
   int raw_alarm_level = 0;
-  if (pct <= -13.1f) {
-    raw_alarm_level = 0; // Nhãn L0 (An toàn: <= -13.1%)
-  } else if (pct <= 33.1f) {
-    raw_alarm_level = 1; // Nhãn L1 (TB: -13.1% -> 33.1%)
-  } else if (pct <= 176.9f) {
-    raw_alarm_level = 2; // Nhãn L2 (Cao: 33.1% -> 176.9%)
+  if (pct <= -1.8f) {
+    raw_alarm_level = 0; // Nhãn L0 (An toàn: <= -1.8%)
+  } else if (pct <= 2.7f) {
+    raw_alarm_level = 1; // Nhãn L1 (TB: -1.8% -> 2.7%)
+  } else if (pct <= 19.8f) {
+    raw_alarm_level = 2; // Nhãn L2 (Cao: 2.7% -> 19.8%)
   } else {
-    raw_alarm_level = 3; // Nhãn L3 (Rất cao: > 176.9%)
+    raw_alarm_level = 3; // Nhãn L3 (Rất cao: > 19.8%)
   }
   return raw_alarm_level;
 }
@@ -236,12 +263,15 @@ void extractFeature(float *X, float hour_sin, float hour_cos, float temp_z, floa
 }
 
 //6. MOLR Prediction (8 đặc trưng)
+// LUU Y: MOLR hoc DELTA y(t+H) - y(t), khong hoc gia tri tuyet doi.
+// Nen ket tra cua ham nay la DO LECH, phai cong gas_index_pct hien tai
+// o cho goi tru khi dem qua nguong K-Means.
 float predictML(float* X) {
   float prediction = bias;
   for (int i = 0; i < 8; i++) {
     prediction += X[i] * w[i];
   }
-  return prediction; 
+  return prediction;
 }
 
 
@@ -270,29 +300,26 @@ void runMachineLearning(){
   float cur_humid_zscore = processSensor(dSensor.humid, humid_buf);
 
   // Lấy dữ liệu đã qua tiền xử lý (Median lọc sạch gai nhiễu) của từng con
-  clean_temp = temp_buf.median_history[idx_360];
-  clean_humid = humid_buf.median_history[idx_360];
-  clean_mq2 = mq2_buf.median_history[idx_360];
-  clean_mq3 = mq3_buf.median_history[idx_360];
-  clean_mq4 = mq4_buf.median_history[idx_360];
+  float c_temp = temp_buf.median_history[idx_360];
+  float c_humid = humid_buf.median_history[idx_360];
+  float c_mq2 = mq2_buf.median_history[idx_360];
+  float c_mq3 = mq3_buf.median_history[idx_360];
+  float c_mq4 = mq4_buf.median_history[idx_360];
 
   // 2. Chuẩn hóa Min-Max (0 - 4095) và Early Fusion tính Gas Index từ dữ liệu sạch
-  float mq2_norm = clean_mq2 / 4095.0f;
-  float mq3_norm = clean_mq3 / 4095.0f;
-  float mq4_norm = clean_mq4 / 4095.0f;
+  float mq2_norm = c_mq2 / 4095.0f;
+  float mq3_norm = c_mq3 / 4095.0f;
+  float mq4_norm = c_mq4 / 4095.0f;
   float gas_index = (mq2_norm + mq3_norm + mq4_norm) / 3.0f;
 
   // 3. Tiền xử lý cho chuỗi đơn biến Gas Index
   float cur_gas_zscore = processSensor(gas_index, gas_index_buf);
+  (void)cur_gas_zscore; // z-score cua Gas Index duoc lay lai qua lag trong extractFeature()
   float gas_index_pct = gas_index_buf.last_pct_change;
 
-  clean_gas_index = gas_index;
-  clean_gas_index_pct = gas_index_pct;
-
-  // 3. Tính ngay nhãn Hiện tại (Current_Level - phản ứng sau 2 giây)
+  // 3. Tính ngay nhãn Hiện tại (Current_Level — debounce n=2, tuc ~20 giay o cadence 10 s)
   int raw_cur_level = getKMeansLable(gas_index_pct);
   int final_state_now = applyDebounce(raw_cur_level, cur_state_now, pend_state_now, count_now, 2);
-  cur_alarm_level = final_state_now;
 
   // 4. Lấy thời gian thực
   struct tm timeinfo;
@@ -303,29 +330,54 @@ void runMachineLearning(){
   float hour_sin = sin(2.0 * PI * current_hour / 24.0);
   float hour_cos = cos(2.0 * PI * current_hour / 24.0);
 
-  // 5. Kiểm tra thời gian khởi động: Lag lớn nhất là lag18, nên chỉ cần 19 mẫu (~19 giây) là đủ data để dự đoán!
+  // 5. Chặn warm-up: baseline MA(360), z-score(360) va lag18 deu can du 360
+  //    mau that. 360 x 10s = 60 phut dau may chi bao theo muc hien tai, chua du bao.
   warmup_counter++;
-  if (warmup_counter >= 19) {
+  float c_pred_pct;
+  int c_pred_level, c_final_level;
+  if (warmup_counter >= WARMUP_SAMPLES) {
     is_warmed_up = true;
 
     // Trích xuất 8 features
     float features[8];
     extractFeature(features, hour_sin, hour_cos, cur_temp_zscore, cur_humid_zscore);
 
-    // Dự báo MOLR cho 4 phút tới (t+24)
-    float pred_pct_t24 = predictML(features);
-    int raw_pred_level = getKMeansLable(pred_pct_t24);
+    // Dự báo MOLR cho 3 phút tới (t+18)
+    // predictML() tra ve DELTA, phai cong gas_index_pct hien tai (giong notebook:
+    //   y_pred_molr = y_current + delta_pred_molr)
+    float pred_pct_t18 = gas_index_pct + predictML(features);
+    int raw_pred_level = getKMeansLable(pred_pct_t18);
     int final_state_future = applyDebounce(raw_pred_level, cur_state_future, pend_state_future, count_future, 3);
 
-    clean_pred_gas_index = pred_pct_t24;
-    pred_alarm_level = final_state_future;
-    final_alarm_level = max(final_state_now, final_state_future);
+    c_pred_pct = pred_pct_t18;
+    c_pred_level = final_state_future;
+    // max() la lua chon an-toan-thuan (thua con hon sot), KHONG phai la ket qua cua
+    // do luong: tren TD3 no chi doi output o 0.697% so mau, luon nang muc len, va lam
+    // F1 giam 0.9820 -> 0.9707 (cham muc that tai t), level acc 94.43% -> 94.23%
+    // (cham muc that tai t+18). Xem check_fused_alarm_path.py.
+    c_final_level = max(final_state_now, final_state_future);
   } else {
-    // Trong 19 giây đầu (khi chưa đủ 18 mẫu quá khứ), gán dự đoán bằng giá trị hiện tại
-    clean_pred_gas_index = gas_index_pct;
-    pred_alarm_level = final_state_now;
-    final_alarm_level = final_state_now;
+    // Chưa đủ dữ liệu cho cửa sổ 360 mẫu: lấy dự đoán = giá trị hiện tại
+    c_pred_pct = gas_index_pct;
+    c_pred_level = final_state_now;
+    c_final_level = final_state_now;
   }
+
+  // Day toan bo ket qua sang Core 0 trong mot critical section: neu khong, Core 0
+  // co the doc mot nua cua chu ky nay va mot nua cua chu ky khac.
+  taskENTER_CRITICAL(&clean_mux);
+  clean_temp = c_temp;
+  clean_humid = c_humid;
+  clean_mq2 = c_mq2;
+  clean_mq3 = c_mq3;
+  clean_mq4 = c_mq4;
+  clean_gas_index = gas_index;
+  clean_gas_index_pct = gas_index_pct;
+  clean_pred_gas_index = c_pred_pct;
+  cur_alarm_level = final_state_now;
+  pred_alarm_level = c_pred_level;
+  final_alarm_level = c_final_level;
+  taskEXIT_CRITICAL(&clean_mux);
 
   // DUY NHẤT 1 LẦN TĂNG ĐỒNG HỒ CHUNG Ở CUỐI HÀM
   idx_360 = (idx_360 + 1) % 360;

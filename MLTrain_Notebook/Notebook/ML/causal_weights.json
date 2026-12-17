@@ -1,0 +1,64 @@
+{
+ "horizon": "t+18",
+ "horizon_minutes": 3.0,
+ "lr": 0.001,
+ "ridge": 0.01,
+ "update_delay_samples": 18,
+ "weights": [
+  -0.183024,
+  0.090484,
+  0.048896,
+  -0.009283,
+  0.030031,
+  0.005378,
+  0.067828,
+  0.01481
+ ],
+ "bias": 0.033451,
+ "leaky_weights": [
+  -0.183024,
+  0.090484,
+  0.048896,
+  -0.009283,
+  0.030031,
+  0.005378,
+  0.067828,
+  0.01481
+ ],
+ "leaky_bias": 0.033451,
+ "eval": {
+  "causal": {
+   "rmse": 1.562,
+   "persistence_rmse": 1.5602,
+   "improvement_pct": -0.12,
+   "level_accuracy": 0.9451,
+   "persistence_level_accuracy": 0.9463,
+   "alarm_precision": 0.778,
+   "alarm_recall": 0.7737,
+   "sum_abs_w": 0.449734,
+   "bias": 0.033451
+  },
+  "leaky": {
+   "rmse": 1.562,
+   "persistence_rmse": 1.5602,
+   "improvement_pct": -0.12,
+   "level_accuracy": 0.9451,
+   "persistence_level_accuracy": 0.9463,
+   "alarm_precision": 0.778,
+   "alarm_recall": 0.7737,
+   "sum_abs_w": 0.449734,
+   "bias": 0.033451
+  },
+  "zero": {
+   "rmse": 1.5602,
+   "persistence_rmse": 1.5602,
+   "improvement_pct": 0.0,
+   "level_accuracy": 0.9463,
+   "persistence_level_accuracy": 0.9463,
+   "alarm_precision": 0.7771,
+   "alarm_recall": 0.7771,
+   "sum_abs_w": 0.0,
+   "bias": 0.0
+  }
+ }
+}

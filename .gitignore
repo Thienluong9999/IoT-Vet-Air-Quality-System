@@ -2,6 +2,7 @@
 *.bin
 *.elf
 *.map
+Firmware_esp32/firmware/*/build/
 
 # VS Code
 .vscode/
@@ -9,3 +10,10 @@
 # OS files
 .DS_Store
 Thumbs.db
+
+# Node
+node_modules/
+
+# Python analysis scratch (retrain_gas_index.py / *_threshold*.py rebuild these on demand)
+__pycache__/
+MLTrain_Notebook/Notebook/ML/_cache_*.npz

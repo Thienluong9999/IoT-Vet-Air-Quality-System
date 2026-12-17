@@ -1,0 +1,44 @@
+time col: 341,677 clock-typed, 0 day-fraction, 0 unparseable -> treated as midnight
+chronological order: 4 rows out of order (0.001%), 7 duplicate timestamps removed
+loaded 341,670 rows  span 2024-01-09 00:00:05 -> 2024-12-09 23:59:56
+median sampling interval = 10.0s  ->  MA_WINDOW(360) = 60.0 min,  lag18 = 3.0 min
+    notebook_t5          5 steps = 0.83 min
+    readme_3min          18 steps = 3.00 min
+    firmware_t24_4min    24 steps = 4.00 min
+range  MQ2[183,764] MQ3[257,901] MQ4[73,1016] Temp[29.0,37.7] Hum[34,95]
+gas_index range [0.0475,0.1342] baseline median 0.0646  |  gas_pct [-16.7,88.4]%
+
+===== t+5 (0.8 min), bounds [-1.76, 2.68, 19.75] =====
+    persistence              RMSE 0.8490 (  +0.00%)  level acc  97.97%  alarm P 0.9187 R 0.9187  n_pred  9,162
+    leaky online (committed) RMSE 0.8005 (  +5.71%)  level acc  97.66%  alarm P 0.9091 R 0.9131  n_pred  9,203
+    causal online (delay 5)  RMSE 0.9104 (  -7.24%)  level acc  97.54%  alarm P 0.9039 R 0.9089  n_pred  9,212
+    frozen static (firmware) RMSE 0.8541 (  -0.61%)  level acc  97.85%  alarm P 0.9190 R 0.9128  n_pred  9,100
+    early-warning lead time over L2+ onsets of the ACTUAL level at t+H:
+      persistence     onsets 170  detected 37.6%  median lead 590.0s  p25 330.0s  p75 600.0s
+      leaky online    onsets 170  detected 43.5%  median lead 545.0s  p25 245.0s  p75 600.0s
+      causal online   onsets 170  detected 42.4%  median lead 555.0s  p25 282.5s  p75 600.0s
+      frozen static   onsets 170  detected 35.3%  median lead 600.0s  p25 350.0s  p75 600.0s
+
+===== t+18 (3.0 min), bounds [-1.76, 2.68, 19.75] =====
+    persistence              RMSE 1.5602 (  +0.00%)  level acc  94.63%  alarm P 0.7771 R 0.7771  n_pred  9,162
+    leaky online (committed) RMSE 1.3949 ( +10.59%)  level acc  94.20%  alarm P 0.7795 R 0.7912  n_pred  9,299
+    causal online (delay 18) RMSE 1.6745 (  -7.33%)  level acc  93.38%  alarm P 0.7408 R 0.7606  n_pred  9,408
+    frozen static (firmware) RMSE 1.5620 (  -0.12%)  level acc  94.51%  alarm P 0.7780 R 0.7737  n_pred  9,112
+    early-warning lead time over L2+ onsets of the ACTUAL level at t+H:
+      persistence     onsets 170  detected 38.8%  median lead 565.0s  p25 292.5s  p75 600.0s
+      leaky online    onsets 170  detected 42.9%  median lead 520.0s  p25 250.0s  p75 600.0s
+      causal online   onsets 170  detected 41.8%  median lead 510.0s  p25 300.0s  p75 600.0s
+      frozen static   onsets 170  detected 37.1%  median lead 570.0s  p25 305.0s  p75 600.0s
+
+===== t+24 (4.0 min), bounds [-1.76, 2.68, 19.75] =====
+    persistence              RMSE 1.7809 (  +0.00%)  level acc  93.45%  alarm P 0.7271 R 0.7271  n_pred  9,162
+    leaky online (committed) RMSE 1.5519 ( +12.86%)  level acc  92.93%  alarm P 0.7318 R 0.7493  n_pred  9,381
+    causal online (delay 24) RMSE 1.9092 (  -7.21%)  level acc  91.60%  alarm P 0.6753 R 0.7039  n_pred  9,550
+    frozen static (firmware) RMSE 1.7809 (  +0.00%)  level acc  93.30%  alarm P 0.7286 R 0.7257  n_pred  9,126
+    early-warning lead time over L2+ onsets of the ACTUAL level at t+H:
+      persistence     onsets 170  detected 38.2%  median lead 510.0s  p25 260.0s  p75 600.0s
+      leaky online    onsets 170  detected 41.8%  median lead 540.0s  p25 275.0s  p75 600.0s
+      causal online   onsets 170  detected 38.2%  median lead 550.0s  p25 290.0s  p75 600.0s
+      frozen static   onsets 170  detected 36.5%  median lead 525.0s  p25 287.5s  p75 600.0s
+
+wrote causal_metrics.json
