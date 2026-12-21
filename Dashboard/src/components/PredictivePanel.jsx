@@ -18,6 +18,7 @@ import {
   CartesianGrid, 
   ReferenceLine 
 } from 'recharts';
+import { GAS_LEVEL_BOUNDS_PCT } from '../services/analyticsService';
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
@@ -211,11 +212,11 @@ export default function PredictivePanel({ data }) {
                 {/* Đường Baseline 0% */}
                 <ReferenceLine y={0} stroke="#94A3B8" strokeDasharray="3 3" />
                 
-                {/* Ngưỡng L2 */}
-                <ReferenceLine y={33.1} stroke="#EA580C" strokeDasharray="4 4" strokeWidth={1.5} />
-                
+                {/* Ngưỡng L2 / L3 — cùng nguồn số với getKMeansLable() trên ESP32 */}
+                <ReferenceLine y={GAS_LEVEL_BOUNDS_PCT.l1ToL2} stroke="#EA580C" strokeDasharray="4 4" strokeWidth={1.5} />
+
                 {/* Ngưỡng L3 */}
-                <ReferenceLine y={176.9} stroke="#DC4545" strokeDasharray="4 4" strokeWidth={1.5} />
+                <ReferenceLine y={GAS_LEVEL_BOUNDS_PCT.l2ToL3} stroke="#DC4545" strokeDasharray="4 4" strokeWidth={1.5} />
 
                 <Line 
                   type="monotone" 

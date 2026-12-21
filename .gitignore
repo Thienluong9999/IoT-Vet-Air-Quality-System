@@ -17,3 +17,6 @@ node_modules/
 # Python analysis scratch (retrain_gas_index.py / *_threshold*.py rebuild these on demand)
 __pycache__/
 MLTrain_Notebook/Notebook/ML/_cache_*.npz
+
+# Tam cach tap / backup cua agent (khong phai source project)
+_quarantine/

@@ -68,12 +68,27 @@ Per-channel preprocessing, repeated for each MQ, temperature and humidity, and a
 
 Both windows are in *samples*, not seconds: at the 10 s cadence the training data has, window 5 is 50 s and window 360 is 60 min. Change the sampling period and every one of those constants silently changes meaning.
 
-Pollution levels come from K-Means (k=4) fitted to `gas_index_pct`, with each boundary set to the midpoint of two adjacent centroids:
+For the first 360 samples the baseline averages only the slots that already hold a real reading (`min(n, 360)` as the divisor), which is what pandas `min_periods=1` does. The firmware used to divide by a fixed 360 while the buffer was still seeded with the boot reading, so for the first hour the "baseline" was mostly whatever the sensor happened to be showing when power was applied. Measured on 2026-12-17: a board booted at 0.2833 into a room at 0.2458 sat at **-3.6 %** at rest, which raised the L2 trigger from a real +1.5 % to a real **+5.74 %**.
+
+Pollution levels come from K-Means (k=4) fitted to `gas_index_pct`, with each boundary set to the midpoint of two adjacent centroids. The L1/L2 boundary was then **lowered from 2.68 % to 1.50 % on 2026-12-17** (decision recorded in `retrain_report.json` → `deployed_bounds_pct` / `deployed_bounds_note`, mirrored by `ALARM_BOUND_*` in `ML_core1.ino` and `GAS_LEVEL_BOUNDS_PCT` in the dashboard):
 
     L0 safe        <= -1.8 %
-    L1 normal      -1.8 % .. 2.7 %
-    L2 high        2.7 % .. 19.8 %
+    L1 normal      -1.8 % .. 1.5 %
+    L2 high        1.5 % .. 19.8 %
     L3 critical    > 19.8 %
+
+Why the threshold and not the model: the early warning this device actually has comes from the *current-level* branch catching a rise part-way up the slope, not from MOLR (see below — the forecast branch almost never exceeds the current level). Because the signal is a deviation from a trailing baseline, the device fires before the concentration finishes rising, so the threshold is the knob that buys lead time. Measured on TD3 against a synthetic +3 % over 60 min ramp:
+
+| L1/L2 bound | minutes/day at L2+ | ramps detected | median alarm at |
+|---|---|---|---|
+| 2.68 % | 71 | 33.7 % | minute 40 of 60 |
+| **1.50 %** | **161** | **80.7 %** | **minute 26 of 60** |
+| 1.00 % | 234 | 94.0 % | — |
+| 0.50 % | 377 | 97.9 % | — |
+
+1.50 is the knee: the next step down costs another 73 min/day for only +13 pp. Three alternative alarm statistics were measured and **rejected** because they lost at a matched alarm budget (each given its own p95.1 so all four sit at 4.91 % L2+): per-sensor max fusion (32.5 % → 25.8 % detection), a rolling-minimum baseline (→ 23.2 %), and the combination (→ 19.3 %). Peak-hold was also tried and went nowhere: at a fixed alarm budget the bound rises by exactly as much as the peak-hold helps.
+
+These boundaries are relative to *this device's own historical distribution*, not an absolute concentration limit. There is no calibration gas, so no ppm claim is available.
 
 MOLR has 8 features — the Gas Index z-score at lags 0/1/6/18, temperature z-score, humidity z-score, and sine/cosine of the hour — and is fitted by online SGD (lr = 0.001, ridge 0.01) on the *delta* `y(t+18) - y(t)`:
 
@@ -146,7 +161,7 @@ If the IDE reports `fatal error: WiFiManager.h: No such file or directory` while
 
 On first boot the firmware needs 360 samples (one hour at 10 s) to fill its baseline and z-score windows. Until then it reports the current level only and mirrors it as the forecast.
 
-Verified build (arduino-cli 1.6.0, `esp32:esp32` core 3.3.11): **1,150,792 bytes = 87 % of program storage, 75,080 bytes = 22 % of dynamic memory, zero warnings from the three sketch files** under `--warnings all` (the only warnings in the build come from WiFiManager itself).
+Verified build (arduino-cli 1.6.0, `esp32:esp32` core 3.3.11): **1,150,840 bytes = 87 % of program storage, 75,080 bytes = 22 % of dynamic memory, zero warnings from the three sketch files** under `--warnings all` (the only warnings in the build come from WiFiManager itself).
 
     winget install --id ArduinoSA.CLI          # adds C:\Program Files\Arduino CLI to PATH
     arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all --export-binaries \
@@ -154,7 +169,13 @@ Verified build (arduino-cli 1.6.0, `esp32:esp32` core 3.3.11): **1,150,792 bytes
     arduino-cli upload -p COM<x> --fqbn esp32:esp32:esp32 \
       Firmware_esp32/firmware/Full_version
 
-The board id for "ESP32 Dev Module" is `esp32:esp32:esp32` in core 3.x — `esp32:esp32:esp32dev` was removed and now fails with "Invalid FQBN". The standalone CLI shares the IDE's data directory, so the `esp32` core and the sketchbook libraries are already there; it resolves the sketchbook as `Documents\Arduino`, so it also builds when the IDE (redirected to OneDrive) cannot find them. The build has never been run on real hardware.
+The board id for "ESP32 Dev Module" is `esp32:esp32:esp32` in core 3.x — `esp32:esp32:esp32dev` was removed and now fails with "Invalid FQBN". The standalone CLI shares the IDE's data directory, so the `esp32` core and the sketchbook libraries are already there; it resolves the sketchbook as `Documents\Arduino`, so it also builds when the IDE (redirected to OneDrive) cannot find them.
+
+**Flash log — 2026-12-17, the threshold + baseline-divisor + settle build above.** Flashed to COM10, all four segments `Hash of data verified`. `verify_firmware_port.py` over the full TD3 year: bounds gate `[-1.8, 1.5, 19.8]` OK, `gas_index_pct` max|diff| **0.000000**, raw level agreement **100 %**, and the resulting output share is **L2+ 11.15 %** — which is exactly the 161 min/day the bound sweep predicted, so the TD3 model transferred without drift. On the bench, the first 100 s after reset showed `Cur_%: 0.00` at the first samples (the count-based divisor, instead of the -3.6 % the fixed-360 divisor produced off a 0.2833 boot seed) and then the MQ burn-in ramp reached **+2.00 %** while `Cur_L` stayed **L1** — the settle clamp doing its job. Without `SETTLE_SAMPLES` that same transient produced a false **L2** on a clean room within 20 s, observed on the previous flash 13:03:18-13:03:38.
+
+That bench observation is why `SETTLE_SAMPLES` exists. For the first minutes the baseline window holds only a handful of samples, so a post-power-on MQ drift is indistinguishable from a real leak; the clamp caps the *raw* level at L1 for 60 samples (10 min) — capped before `applyDebounce`, so the state machine never enters L2 and cannot snap to it the moment the clamp lifts.
+
+Evidence that the clamp hides a transient rather than creating the quiet: an 11-minute capture (66 samples, 13:20:43-13:31:35) spanning the moment the clamp lifted at ~13:27 shows **zero** L2/L3 — 59 samples at L1, 7 at L0 — with `Cur_%` between **-3.06 and +0.83 %** and sitting at -0.2 to -0.5 % across the lift itself, i.e. the burn-in had decayed on its own and the operating point is at zero rather than the -3.6 % the old fixed divisor produced. The overnight quiet-hours check (predicted ~161 min/day at L2+ once the room sees real activity) is still outstanding.
 
 **Hardware Setup**
 
@@ -168,7 +189,9 @@ MQ-2, MQ-3 and MQ-4 share a 12-bit ADC read on GPIO33/34/35 and DHT11 sits on GP
 - **No failure telemetry in the logged data, and no hold-out set.** Column C `Sensor Reading Status` is `Success` for all 341,677 rows, and the firmware keeps the previous temperature/humidity when the DHT read returns NaN and uploads anyway — so a sensor hang is indistinguishable from a stable room (humidity holds one identical value for 3,641 samples = 10.1 h). The firmware now counts consecutive DHT failures in `dht_fail_streak`, warns on Serial, and Core 0 flags the upload — but the Sheet schema is unchanged, so **the recorded row still looks normal**; closing that needs a new column in the Apps Script web app. TD1 sits at a different installation (MQ4 median 97 → 1531 / 1635), so it cannot validate TD3's thresholds.
 - **MQ channels have far less than 12 bits of usable resolution.** Over 341,670 samples MQ2 takes 373 distinct values, MQ3 436, MQ4 105; the fused Gas Index spans only 0.0475-0.1342, i.e. 8.7% of full scale, so dividing by 4095 discards roughly 4 bits. This is also why the reports' min-max pipeline and the committed `/4095` pipeline produce RMSE figures an order of magnitude apart.
 - `MLTrain_Notebook/Notebook/ML/ReviewData.ipynb` has never run: zero outputs, `execution_count: null`, and it uses `df_raw` on two live lines while `df_raw` is only assigned inside a commented-out block, so it raises `NameError`. No data-review result exists anywhere in the repository.
-- The dashboard still renders the *previous* thresholds (33.1 / 176.9 reference lines) and a "t+6" horizon label. The thresholds are stale. The `t+6` is not a typo — it names the 30 s experiment above, where 6 steps was 3 minutes — but the firmware now forecasts t+18 at 10 s, so the label is still wrong on screen.
+- The dashboard thresholds are now read from `GAS_LEVEL_BOUNDS_PCT` in `Dashboard/src/services/analyticsService.js` instead of the old hard-coded 33.1 / 176.9 lines, and the "MOLR t+6" heading in `SafetyAlert.jsx` says t+18. That file is a **third copy** of the constants — nothing asserts it matches `retrain_report.json`, and `Dashboard/node_modules` does not exist on this machine, so no dashboard build has ever verified the change.
+- **The device forgets a leak that plateaus.** Because the baseline is a trailing mean, a concentration that rises and then *stays* high decays back toward L1 as the window fills: measured on TD3 with a synthetic +8 % step held permanently, the signal is at L2+ only **11 %** of the 30-180 min window. A rolling-minimum baseline and peak-hold were both measured at a matched alarm budget and only reached 21 % and 11 % respectively, so this is not fixable by re-tuning the statistic — it needs memory longer than 60 min, or accepting far more alarms.
+- `WARMUP_SAMPLES` is still 360, but it no longer gates the alarm: `final_state_now` is computed before the gate, so the device reports a level from the first sample. The gate only holds back `pred_alarm_level`, and it must stay at 360 while `calculateZscore` divides by a fixed 360 over zero-seeded history — lowering it alone would publish forecasts built on inflated z-scores.
 - `WiFiClientSecure.setInsecure()` skips TLS certificate validation for the Google upload.
 - Secrets are committed: Apps Script URL, the legacy ThingSpeak API key, and WiFi credentials.
 - `Dashboard/database/database.sqlite` (~11 MB) is tracked in git.

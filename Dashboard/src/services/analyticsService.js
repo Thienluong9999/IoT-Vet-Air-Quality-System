@@ -16,6 +16,18 @@ export const DEFAULT_THRESHOLDS = {
 };
 
 /**
+ * Ngưỡng gas_index_pct mà ESP32 thực sự dùng để gán mức cảnh báo (getKMeansLable()).
+ * Nguồn duy nhất: retrain_report.json -> deployed_bounds_pct, và ML_core1.ino định nghĩa
+ * ba literal ALARM_BOUND_* khớp nhau. verify_firmware_port.py assert điều đó.
+ * Đây là ngưỡng TƯƠNG ĐỐI theo phân bố của chính thiết bị, không phải nồng độ ppm.
+ */
+export const GAS_LEVEL_BOUNDS_PCT = {
+  l0ToL1: -1.8,
+  l1ToL2: 1.5,   // hạ từ 2.68 xuống 1.5 ngày 2026-12-17: ramp +3%/60ph bắt được 80.7% thay vì 33.7%
+  l2ToL3: 19.8,
+};
+
+/**
  * Downsample / aggregate high-density dataset for smooth chart rendering (History mode)
  */
 export function aggregateForChart(data, targetPointCount = 120) {

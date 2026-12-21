@@ -3,7 +3,7 @@
 #include<HTTPClient.h>
 #include<WiFiClientSecure.h>
 
-// Thay bằng URL script thật của mày
+// Thay bằng URL script 
 String ggScript = "https://script.google.com/macros/s/AKfycbyoXuWZRq_a250ngq7ia71ArqfsjTdUZ0dMJaFdk6qsQl_4ARchVsQsivBWigYvWZYEdA/exec"; 
 
 // Lấy biến alarm và dữ liệu tính toán từ Core 1
@@ -18,11 +18,19 @@ extern volatile float clean_mq4;
 extern volatile float clean_gas_index;
 extern volatile float clean_gas_index_pct;
 extern volatile float clean_pred_gas_index;
+extern volatile unsigned long clean_seq;
 extern portMUX_TYPE clean_mux;
 extern volatile unsigned long dht_fail_streak;
 
 void TaskCloudCode(void *pvParameters){
+  unsigned long last_seq = 0;
   while(true){
+    // Chi upload khi Core 1 vua chot 1 buoc 30s moi (clean_seq tang) -> khong gui trung
+    if(clean_seq == last_seq){
+      delay(500);
+      continue;
+    }
+    last_seq = clean_seq;
     if(WiFi.status() == WL_CONNECTED){
       Serial.println("\n[Core 0] Sending data to Google sheet...");
 
@@ -83,7 +91,5 @@ void TaskCloudCode(void *pvParameters){
     } else {
       Serial.println("\n[Core 0] WiFi not connected, waiting for connection...");
     }
-
-    delay(15000); // Đã thêm dấu chấm phẩy bị thiếu
   }
 }

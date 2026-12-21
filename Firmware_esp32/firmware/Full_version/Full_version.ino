@@ -33,9 +33,8 @@ TaskHandle_t TaskCloud;
 // bao tren Serial khi cam bien chet.
 volatile unsigned long dht_fail_streak = 0;
 
-// Chu ky lay mau. Du lieu train (TD1/TD3) co median gap = 10.0 giay,
-// nen MA_WINDOW=360 = 60 phut va horizon t+18 = 3.0 phut trong ML_core1.ino
-// chi dung neu vong lap chay dung 10 giay/mau.
+// Chu ky lay mau 10s (TD1/TD3 median gap = 10.0 giay). ML_core1.ino gop 3 mau
+// thanh 1 buoc 30s = resample("30s") cua notebook; doi nhip thi doi PIPE_ACCUM.
 #define SAMPLE_PERIOD_MS 10000UL
 
 

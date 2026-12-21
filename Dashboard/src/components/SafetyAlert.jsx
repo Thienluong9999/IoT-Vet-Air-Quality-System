@@ -145,9 +145,9 @@ export default function SafetyAlert({ data = [] }) {
             </div>
             <div>
               <h3 className="text-xs sm:text-sm font-bold text-[#202B36]">
-                Dự báo chu kỳ 3 phút tới (Mô hình MOLR t+6)
+                Mức dự báo MOLR t+18 (3 phút, nhịp 10 s)
               </h3>
-              <p className="text-[11px] text-[#64748B]">Ánh xạ ranh giới phân cụm K-Means kết hợp bộ lọc xác nhận Debounce (N=3)</p>
+              <p className="text-[11px] text-[#64748B]">Ánh xạ ranh giới K-Means + debounce (N=3). Đo trên thiết bị thật: nhãn này gần như luôn trùng mức hiện tại vì nhánh dự báo hiếm khi vượt mức hiện tại — coi nó là mức hiện tại có trễ, không phải cảnh báo sớm.</p>
             </div>
           </div>
 

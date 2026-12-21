@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Save, Link, Sliders, CheckCircle, Trash2, Database, ShieldCheck } from 'lucide-react';
 import { DEFAULT_SHEET_URL } from '../services/sheetService';
+import { GAS_LEVEL_BOUNDS_PCT } from '../services/analyticsService';
 
 export default function SettingsModal({
   isOpen,
@@ -87,20 +88,23 @@ export default function SettingsModal({
               <span>Cơ chế cảnh báo thông minh K-Means</span>
             </div>
             <p className="text-[11px] text-[#64748B] leading-relaxed">
-              Theo phương pháp nghiên cứu, hệ thống <strong>không dùng ngưỡng tĩnh cố định</strong> (nhằm triệt tiêu hiện tượng trôi dạt cảm biến). Mức cảnh báo được tự động phân lớp thành 4 mức rủi ro dựa trên phương sai biến thiên thực tế của chỉ số Gas Index:
+              Hệ thống không so nồng độ với một ngưỡng ppm tuyệt đối (không có khí chuẩn để hiệu chuẩn).
+              Thay vào đó mỗi mẫu được quy về <strong>% biến thiên so với baseline trượt 60 phút của chính thiết bị</strong>,
+              rồi phân 4 mức theo ngưỡng cố định dẫn xuất từ phân bố lịch sử của máy (K-Means trên tập train).
+              Baseline đuổi theo tín hiệu, nên chỉ số này đo <em>sự thay đổi</em> chứ không đo mức độc hại tuyệt đối:
             </p>
             <div className="grid grid-cols-2 gap-2 text-[10.5px] pt-1">
               <div className="bg-white p-2 rounded border border-[#E2E8F0]">
-                <strong className="text-[#16A36A]">L0 (An toàn):</strong> ≤ -13.1%
+                <strong className="text-[#16A36A]">L0 (An toàn):</strong> ≤ {GAS_LEVEL_BOUNDS_PCT.l0ToL1}%
               </div>
               <div className="bg-white p-2 rounded border border-[#E2E8F0]">
-                <strong className="text-[#D99018]">L1 (Trung bình):</strong> -13.1% → 33.1%
+                <strong className="text-[#D99018]">L1 (Trung bình):</strong> {GAS_LEVEL_BOUNDS_PCT.l0ToL1}% → {GAS_LEVEL_BOUNDS_PCT.l1ToL2}%
               </div>
               <div className="bg-white p-2 rounded border border-[#E2E8F0]">
-                <strong className="text-[#EA580C]">L2 (Cao):</strong> 33.1% → 176.9%
+                <strong className="text-[#EA580C]">L2 (Cao):</strong> {GAS_LEVEL_BOUNDS_PCT.l1ToL2}% → {GAS_LEVEL_BOUNDS_PCT.l2ToL3}%
               </div>
               <div className="bg-white p-2 rounded border border-[#E2E8F0]">
-                <strong className="text-[#DC4545]">L3 (Rất cao):</strong> &gt; 176.9%
+                <strong className="text-[#DC4545]">L3 (Rất cao):</strong> &gt; {GAS_LEVEL_BOUNDS_PCT.l2ToL3}%
               </div>
             </div>
           </div>
