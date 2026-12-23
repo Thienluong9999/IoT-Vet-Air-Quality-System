@@ -1,4 +1,4 @@
-//====TAB3: Tien xu ly 30s + MOLR (SGD online) - port tu MLEsp32.ipynb
+//====TAB3: Tien xu ly 30s + MOLR (Cauchy-SGD online) - port tu MLEsp32.ipynb
 #include<Arduino.h>
 #include<math.h>
 
@@ -15,11 +15,19 @@
 #define HAMPEL_WIN   6
 #define HAMPEL_K     3.0f
 #define HAMPEL_SIGMA 1.4826f
-#define MA_WINDOW    180
-#define PCT_WINDOW   (MA_WINDOW + 18)   // du cho z-score cua lag 18
-#define Z_STD_FLOOR  0.01f
-#define WARMUP_STEPS 19                 // du >=2 mau cho z lag18 (row 19 cua df_molr)
+#define MA_WINDOW    180                // baseline truot 180 x 30s = 90 phut
+#define PCT_WINDOW   19                 // chi can giu 19 mau gan nhat cho lag 0, 1, 6, 18
+#define WARMUP_STEPS 18                 // du lag 18 (khop df_molr bat dau tu index 18 cua notebook)
 #define DEBOUNCE_CONFIRM 2              // 2 buoc = 60s; lech notebook (3) co chu dich de bat puff ngan
+
+// Chuan hoa co dinh (bo rolling z-score de giu bien do that cho hoi ve nen)
+#define LAG_SCALE    100.0f
+#define LAG_CLIP_MIN (-1.0f)
+#define LAG_CLIP_MAX (2.0f)
+#define TEMP_CENTER  30.0f
+#define TEMP_SCALE   10.0f
+#define HUMID_CENTER 60.0f
+#define HUMID_SCALE  30.0f
 
 // Seed = min/max raw MQ da Hampel tren toan bo log live 2026_09..12 (Sheet cac tab).
 // San lay theo thang nong nhat (09/2026): raw mua lanh thap hon ~2-3 lan, seed sat mua
@@ -27,23 +35,28 @@
 const float MQ_MIN_SEED[3] = {415.0f, 415.0f, 221.0f};
 const float MQ_MAX_SEED[3] = {1453.0f, 1228.0f, 1017.0f};
 
-// Trong so boot tu notebook (online causal, t+6 buoc = 3 phut, lr=1e-4, L2=3.0).
-// [0..3] pct z lag 0/1/6/18, [4] temp z, [5] humid z, [6..7] hour sin/cos.
-// RMSE 5.7872 vs persistence 5.7790 (-0.14%).
+// Trong so boot tu MLEsp32.ipynb (TD3, Cauchy-SGD online, t+6 = 3 phut).
+// [0..3] clip(lag 0/1/6/18 / 100, -1..2), [4] (T-30)/10, [5] (H-60)/30, [6..7] hour sin/cos.
+// TD3-h2 RMSE 5.6144 vs persistence 5.7789 (+2.85%), MAE 1.8139 vs 1.8784 (+3.43%).
 float w[8] = {
-     -0.043787f, -0.045171f, -0.078053f, -0.074955f,
-      0.030293f, -0.042152f,  0.003257f, -0.013238f
+     -5.369851f, -5.566431f, -6.156909f, -5.230697f,
+     -0.012178f,  0.019173f,  0.037207f, -0.029857f
 };
-float bias = -0.040987f;
+float bias = 0.407374f;
 
-// lr/l2 chon tren nua dau TD3, khong chan |e| (giong notebook).
-#define MOLR_H    6
-#define MOLR_LR   0.0001f
-#define MOLR_L2   3.0f
+// Cau hinh Cauchy-SGD + L2 phan biet nhom (chon tren TD3-h1, khop CONFIG cua notebook).
+#define MOLR_H            6
+#define MOLR_LR           0.02f
+#define MOLR_CAUCHY_DELTA 20.0f
+#define MOLR_L2_LAG       0.005f
+#define MOLR_L2_ENV       0.5f
+#define MOLR_GAP_MIN_MS   135000UL      // 180s - 45s slack cho gap guard
+#define MOLR_GAP_MAX_MS   225000UL      // 180s + 45s slack cho gap guard
 
-// Vong H cap (feature, y) gan nhat: doc cap cu -> cap nhat -> ghi de cap moi.
+// Vong H cap (feature, y, ts) gan nhat: doc cap cu -> cap nhat -> ghi de cap moi.
 float ml_x[MOLR_H][8];
 float ml_y[MOLR_H];
+unsigned long ml_ts[MOLR_H];
 int ml_slot = 0;
 bool ml_ready = false;
 unsigned long ml_updates = 0;
@@ -60,8 +73,6 @@ MqChannel mq_ch[3];
 
 float gi_hist[MA_WINDOW];    int gi_n = 0;
 float pct_hist[PCT_WINDOW];  int pct_n = 0;
-float temp_hist[MA_WINDOW];  int temp_n = 0;
-float humid_hist[MA_WINDOW]; int humid_n = 0;
 float median_tmp[MA_WINDOW];
 
 int step_t = 0;
@@ -97,7 +108,10 @@ void portInit() {
     mq_ch[k].vmin = MQ_MIN_SEED[k];
     mq_ch[k].vmax = MQ_MAX_SEED[k];
   }
-  gi_n = pct_n = temp_n = humid_n = 0;
+  gi_n = pct_n = 0;
+  ml_slot = 0;
+  ml_ready = false;
+  ml_updates = 0;
 }
 
 float median_copy(const float *src, int n) {
@@ -150,35 +164,16 @@ void stepMq(int k, float x, float &cleaned, float &norm) {
   norm = (cleaned - c.vmin) / (c.vmax - c.vmin + ESP_VAL);
 }
 
-// z-score cua buf[j] tren window <=MA_WINDOW; j < 1 -> false.
-bool zwindow(const float *buf, int j, float &z) {
-  if (j < 1) return false;
-  int start = j - MA_WINDOW + 1;
-  if (start < 0) start = 0;
-  int cnt = j - start + 1;
-  float sum = 0.0f;
-  for (int i = start; i <= j; i++) sum += buf[i];
-  float mean = sum / (float)cnt;
-  float ss = 0.0f;
-  for (int i = start; i <= j; i++) {
-    float d = buf[i] - mean;
-    ss += d * d;
-  }
-  float sd = sqrtf(ss / (float)(cnt - 1));
-  if (sd < Z_STD_FLOOR) sd = Z_STD_FLOOR;
-  z = (buf[j] - mean) / sd;
-  return true;
-}
-
-void extractFeature(float *X, float hour_sin, float hour_cos, float temp_z, float humid_z) {
+void extractFeature(float *X, float hour_sin, float hour_cos, float temp, float humid) {
   const int lags[4] = {0, 1, 6, 18};
   for (int i = 0; i < 4; i++) {
-    float z = 0.0f;
-    zwindow(pct_hist, pct_n - 1 - lags[i], z);
-    X[i] = z;
+    float v = pct_hist[pct_n - 1 - lags[i]] / LAG_SCALE;
+    if (v < LAG_CLIP_MIN) v = LAG_CLIP_MIN;
+    else if (v > LAG_CLIP_MAX) v = LAG_CLIP_MAX;
+    X[i] = v;
   }
-  X[4] = temp_z;
-  X[5] = humid_z;
+  X[4] = (temp  - TEMP_CENTER) / TEMP_SCALE;
+  X[5] = (humid - HUMID_CENTER) / HUMID_SCALE;
   X[6] = hour_sin;
   X[7] = hour_cos;
 }
@@ -191,19 +186,28 @@ float predictML(const float *X) {
   return prediction;
 }
 
-// 1 buoc SGD tre H buoc: xo = X(t-H), y = pct(t).
-void molrLearn(const float *X, float y_now) {
+// 1 buoc Cauchy-SGD tre H buoc: xo = X(t-H), y = pct(t), co gap guard.
+void molrLearn(const float *X, float y_now, unsigned long now_ms) {
   if (ml_ready) {
-    float *xo = ml_x[ml_slot];
-    float e = bias;
-    for (int i = 0; i < 8; i++) e += xo[i] * w[i];
-    e -= (y_now - ml_y[ml_slot]);
-    for (int i = 0; i < 8; i++) w[i] -= MOLR_LR * (e * xo[i] + MOLR_L2 * w[i]);
-    bias -= MOLR_LR * e;
-    ml_updates++;
+    unsigned long dt_ms = now_ms - ml_ts[ml_slot];
+    if (dt_ms >= MOLR_GAP_MIN_MS && dt_ms <= MOLR_GAP_MAX_MS) {
+      float *xo = ml_x[ml_slot];
+      float e = bias;
+      for (int i = 0; i < 8; i++) e += xo[i] * w[i];
+      e -= (y_now - ml_y[ml_slot]);
+      float dc = e / MOLR_CAUCHY_DELTA;
+      float e_eff = e / (1.0f + dc * dc);
+      for (int i = 0; i < 8; i++) {
+        float l2 = (i < 4) ? MOLR_L2_LAG : MOLR_L2_ENV;
+        w[i] -= MOLR_LR * (e_eff * xo[i] + l2 * w[i]);
+      }
+      bias -= MOLR_LR * e_eff;
+      ml_updates++;
+    }
   }
   for (int i = 0; i < 8; i++) ml_x[ml_slot][i] = X[i];
   ml_y[ml_slot] = y_now;
+  ml_ts[ml_slot] = now_ms;
   ml_slot++;
   if (ml_slot >= MOLR_H) {
     ml_slot = 0;
@@ -254,8 +258,6 @@ void pipelineStep(float mq2, float mq3, float mq4, float temp, float humid) {
   else if (pct > 400.0f) pct = 400.0f;
 
   pushHist(pct_hist, pct_n, PCT_WINDOW, pct);
-  pushHist(temp_hist, temp_n, MA_WINDOW, temp);
-  pushHist(humid_hist, humid_n, MA_WINDOW, humid);
 
   int raw_now = getKMeansLable(pct);
   if (step_t == 0) {
@@ -268,20 +270,17 @@ void pipelineStep(float mq2, float mq3, float mq4, float temp, float humid) {
   bool valid = (step_t >= WARMUP_STEPS);
   float pred_pct;
   if (valid) {
-    float temp_z = 0.0f, humid_z = 0.0f;
-    zwindow(temp_hist, temp_n - 1, temp_z);
-    zwindow(humid_hist, humid_n - 1, humid_z);
-
     struct tm timeinfo;
     int hour = 12;
-    if (getLocalTime(&timeinfo)) hour = timeinfo.tm_hour;
+    // Timeout ngan 10ms tranh chan 5s mac dinh lam lech chu ky 30s khi mat NTP
+    if (getLocalTime(&timeinfo, 10)) hour = timeinfo.tm_hour;
     float hour_sin = sinf(2.0f * PI * hour / 24.0f);
     float hour_cos = cosf(2.0f * PI * hour / 24.0f);
 
     float X[8];
-    extractFeature(X, hour_sin, hour_cos, temp_z, humid_z);
+    extractFeature(X, hour_sin, hour_cos, temp, humid);
     pred_pct = pct + predictML(X);
-    molrLearn(X, pct);   // hoc SAU du bao, khong nhin thay t+1
+    molrLearn(X, pct, millis());   // hoc SAU du bao, khong nhin thay t+1
   } else {
     pred_pct = pct;
   }

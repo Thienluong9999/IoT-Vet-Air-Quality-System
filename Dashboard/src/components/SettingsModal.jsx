@@ -89,7 +89,7 @@ export default function SettingsModal({
             </div>
             <p className="text-[11px] text-[#64748B] leading-relaxed">
               Hệ thống không so nồng độ với một ngưỡng ppm tuyệt đối (không có khí chuẩn để hiệu chuẩn).
-              Thay vào đó mỗi mẫu được quy về <strong>% biến thiên so với baseline trượt 60 phút của chính thiết bị</strong>,
+              Thay vào đó mỗi mẫu được quy về <strong>% biến thiên so với baseline trượt 90 phút của chính thiết bị</strong>,
               rồi phân 4 mức theo ngưỡng cố định dẫn xuất từ phân bố lịch sử của máy (K-Means trên tập train).
               Baseline đuổi theo tín hiệu, nên chỉ số này đo <em>sự thay đổi</em> chứ không đo mức độc hại tuyệt đối:
             </p>

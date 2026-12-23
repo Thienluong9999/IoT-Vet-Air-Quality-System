@@ -42,12 +42,23 @@ try { db.exec(`ALTER TABLE sensor_logs ADD COLUMN predicted_gas_index REAL DEFAU
 try { db.exec(`ALTER TABLE sensor_logs ADD COLUMN current_level TEXT DEFAULT 'L0';`); } catch (e) {}
 try { db.exec(`ALTER TABLE sensor_logs ADD COLUMN predicted_level TEXT DEFAULT 'L0';`); } catch (e) {}
 
+// Cache prepared statements at module level: avoids better-sqlite3@11 Statement GC crash on Node.js v24+
+const _stmtCache = new Map();
+function prep(sql) {
+  let stmt = _stmtCache.get(sql);
+  if (!stmt) {
+    stmt = db.prepare(sql);
+    _stmtCache.set(sql, stmt);
+  }
+  return stmt;
+}
+
 /**
  * Clears/Wipes all records from sensor_logs table (Reset database for real data)
  */
 export function clearLogs() {
-  db.prepare('DELETE FROM sensor_logs').run();
-  try { db.prepare('VACUUM').run(); } catch (e) {}
+  prep('DELETE FROM sensor_logs').run();
+  try { prep('VACUUM').run(); } catch (e) {}
   console.log('🧹 [SQLite Database Reset]: Đã xóa toàn bộ bản ghi mẫu cũ!');
   return { success: true, count: 0 };
 }
@@ -71,7 +82,7 @@ export function insertLog(data) {
   const currentLevel = String(data.current_level || 'L0').trim();
   const predictedLevel = String(data.predicted_level || 'L0').trim();
 
-  const stmt = db.prepare(`
+  const stmt = prep(`
     INSERT INTO sensor_logs (timestamp, date_str, time_str, status, temp, humidity, mq2, mq3, mq4, gas_index, gas_index_pct, predicted_gas_index, current_level, predicted_level)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -121,7 +132,7 @@ export function insertLog(data) {
 export function insertBatchLogs(records) {
   if (!records || records.length === 0) return 0;
 
-  const insertStmt = db.prepare(`
+  const insertStmt = prep(`
     INSERT INTO sensor_logs (timestamp, date_str, time_str, status, temp, humidity, mq2, mq3, mq4, gas_index, gas_index_pct, predicted_gas_index, current_level, predicted_level)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
@@ -155,12 +166,12 @@ export function insertBatchLogs(records) {
 }
 
 export function getCount() {
-  const row = db.prepare('SELECT COUNT(*) as count FROM sensor_logs').get();
+  const row = prep('SELECT COUNT(*) as count FROM sensor_logs').get();
   return row ? row.count : 0;
 }
 
 export function getLatestRecord() {
-  const row = db.prepare('SELECT * FROM sensor_logs ORDER BY timestamp DESC LIMIT 1').get();
+  const row = prep('SELECT * FROM sensor_logs ORDER BY timestamp DESC LIMIT 1').get();
   if (!row) return null;
   return {
     ...row,
@@ -190,7 +201,7 @@ export function getKPIMetrics(timeframe = 'day', thresholds) {
     default: cutoff = 0; break;
   }
 
-  let stats = db.prepare(`
+  let stats = prep(`
     SELECT 
       AVG(temp) as avg_temp, MIN(temp) as min_temp, MAX(temp) as max_temp,
       AVG(humidity) as avg_hum, MIN(humidity) as min_hum, MAX(humidity) as max_hum,
@@ -206,7 +217,7 @@ export function getKPIMetrics(timeframe = 'day', thresholds) {
 
   // If timestamp gap caused fewer than 10 records, fallback to recent 1,000 records for smooth display
   if (!stats || stats.filtered_count < 10) {
-    stats = db.prepare(`
+    stats = prep(`
       SELECT 
         AVG(temp) as avg_temp, MIN(temp) as min_temp, MAX(temp) as max_temp,
         AVG(humidity) as avg_hum, MIN(humidity) as min_hum, MAX(humidity) as max_hum,
@@ -220,7 +231,7 @@ export function getKPIMetrics(timeframe = 'day', thresholds) {
     `).get();
   }
 
-  const prevRow = db.prepare('SELECT * FROM sensor_logs WHERE timestamp < ? ORDER BY timestamp DESC LIMIT 1').get(latest.timestamp);
+  const prevRow = prep('SELECT * FROM sensor_logs WHERE timestamp < ? ORDER BY timestamp DESC LIMIT 1').get(latest.timestamp);
   const prev = prevRow || latest;
 
   const calc = (curr, previousVal, avg, min, max) => {
@@ -274,7 +285,7 @@ export function getChartPoints(timeframe = 'day', maxPoints = 120) {
     default: cutoff = 0; break;
   }
 
-  let countRow = db.prepare('SELECT COUNT(*) as cnt FROM sensor_logs WHERE timestamp >= ?').get(cutoff);
+  let countRow = prep('SELECT COUNT(*) as cnt FROM sensor_logs WHERE timestamp >= ?').get(cutoff);
   let totalInWindow = countRow ? countRow.cnt : 0;
 
   let query = `
@@ -303,7 +314,7 @@ export function getChartPoints(timeframe = 'day', maxPoints = 120) {
   }
 
   const step = Math.max(1, Math.floor(totalInWindow / maxPoints));
-  const rows = db.prepare(query).all(...queryParams, step);
+  const rows = prep(query).all(...queryParams, step);
 
   return rows.map(r => {
     const dt = new Date(r.timestamp);
@@ -332,7 +343,7 @@ export function getChartPoints(timeframe = 'day', maxPoints = 120) {
 }
 
 export function getRecentSamples(limit = 100) {
-  const rows = db.prepare('SELECT * FROM sensor_logs ORDER BY timestamp DESC LIMIT ?').all(limit);
+  const rows = prep('SELECT * FROM sensor_logs ORDER BY timestamp DESC LIMIT ?').all(limit);
   rows.reverse();
   return rows.map(r => ({
     ...r,
@@ -356,12 +367,12 @@ export function getPaginatedLogs(page = 1, limit = 15, search = '', statusFilter
     params.push(statusFilter);
   }
 
-  const countRow = db.prepare(`SELECT COUNT(*) as count FROM sensor_logs ${where}`).get(...params);
+  const countRow = prep(`SELECT COUNT(*) as count FROM sensor_logs ${where}`).get(...params);
   const totalRecords = countRow ? countRow.count : 0;
   const totalPages = Math.max(1, Math.ceil(totalRecords / limit));
   const offset = (page - 1) * limit;
 
-  const rows = db.prepare(`
+  const rows = prep(`
     SELECT * FROM sensor_logs
     ${where}
     ORDER BY timestamp DESC

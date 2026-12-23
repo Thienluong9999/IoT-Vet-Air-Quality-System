@@ -35,7 +35,7 @@ const CustomTooltip = ({ active, payload, label }) => {
             </span>
             <span className="font-bold text-[#202B36]">
               {typeof entry.value === 'number' ? entry.value.toLocaleString('vi-VN') : entry.value}
-              {entry.dataKey === 'gas_index_pct' ? '%' : ''}
+              {entry.dataKey === 'gas_index_pct' || entry.dataKey === 'predicted_gas_index' ? '%' : ''}
             </span>
           </div>
         ))}
@@ -252,20 +252,20 @@ export default function PredictivePanel({ data }) {
               </div>
               <div>
                 <h3 className="text-xs sm:text-sm font-bold text-[#202B36]">
-                  Chỉ số Gas Index: Thực tế và Dự báo
+                  % Biến thiên Gas Index: Thực tế và Dự báo
                 </h3>
-                <p className="text-[11px] text-[#64748B]">Đối sánh số liệu thực tế và xu hướng dự báo 3 phút tới</p>
+                <p className="text-[11px] text-[#64748B]">Đối sánh % biến thiên thực tế (t) và dự báo 3 phút tới (t+6) — cùng đơn vị %</p>
               </div>
             </div>
 
             <div className="flex items-center space-x-3 text-xs font-medium">
               <span className="flex items-center space-x-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></span>
-                <span className="text-[#64748B]">Thực tế</span>
+                <span className="text-[#64748B]">Thực tế (%)</span>
               </span>
               <span className="flex items-center space-x-1">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#EC4899]"></span>
-                <span className="text-[#64748B]">Dự báo 3 phút tới</span>
+                <span className="text-[#64748B]">Dự báo 3 phút tới (%)</span>
               </span>
             </div>
           </div>
@@ -275,13 +275,14 @@ export default function PredictivePanel({ data }) {
               <LineChart data={data.slice(-50)} margin={{ top: 10, right: 15, left: -15, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" vertical={false} />
                 <XAxis dataKey="displayLabel" stroke="#64748B" fontSize={10} minTickGap={25} />
-                <YAxis stroke="#64748B" fontSize={10} domain={['auto', 'auto']} />
+                <YAxis stroke="#64748B" fontSize={10} unit="%" domain={['auto', 'auto']} />
                 <Tooltip content={<CustomTooltip />} />
+                <ReferenceLine y={0} stroke="#94A3B8" strokeDasharray="3 3" />
                 
                 <Line 
                   type="monotone" 
-                  dataKey="gas_index" 
-                  name="Gas Index Thực tế" 
+                  dataKey="gas_index_pct" 
+                  name="Thực tế (%)" 
                   stroke="#2563EB" 
                   strokeWidth={2} 
                   dot={false} 
@@ -290,7 +291,7 @@ export default function PredictivePanel({ data }) {
                 <Line 
                   type="monotone" 
                   dataKey="predicted_gas_index" 
-                  name="Dự báo 3 phút tới" 
+                  name="Dự báo 3 phút tới (%)" 
                   stroke="#EC4899" 
                   strokeWidth={2} 
                   strokeDasharray="4 4" 
@@ -301,8 +302,8 @@ export default function PredictivePanel({ data }) {
             </ResponsiveContainer>
           </div>
           <div className="flex items-center justify-between text-[10px] text-[#64748B] mt-2 pt-2 border-t border-[#E2E8F0]">
-            <span>Thời gian dự báo trước: <strong>3 phút</strong></span>
-            <span>Độ tin cậy: <strong>Bám sát xu hướng thực tế</strong></span>
+            <span>Thời gian dự báo trước: <strong>3 phút (t+6)</strong></span>
+            <span>Mô hình: <strong>MOLR Cauchy-SGD online</strong></span>
           </div>
         </div>
 

@@ -14,7 +14,9 @@ struct DHT_DATA{
   volatile float humid;
   const uint8_t PIN;
 };
-DHT_DATA dSensor={0,0,5};
+// Khoi tao o tam chuan hoa (30C, 60% RH) de neu lan doc DHT11 dau tien bi loi
+// thi khong day gia tri gia 0/0 vao ML_core1.ino (van tang dht_fail_streak canh bao).
+DHT_DATA dSensor={30.0f,60.0f,5};
 #define DHTTYPE DHT11
 DHT dht(dSensor.PIN,DHTTYPE);
 
@@ -112,6 +114,17 @@ void loop() {
   //call ML to predict
   runMachineLearning();
 
-  delay(SAMPLE_PERIOD_MS);
+  // Giu nhip lay mau 10s on dinh (bu thoi gian doc DHT/chay ML, tranh troi chu ky)
+  static unsigned long next_sample_ms = 0;
+  unsigned long now_ms = millis();
+  if (next_sample_ms == 0) next_sample_ms = now_ms + SAMPLE_PERIOD_MS;
+  else next_sample_ms += SAMPLE_PERIOD_MS;
+  long wait_ms = (long)(next_sample_ms - now_ms);
+  if (wait_ms > 0) {
+    delay((unsigned long)wait_ms);
+  } else if (wait_ms < -(long)SAMPLE_PERIOD_MS) {
+    // Bi stall qua lau -> dat lai moc tranh chay don dập
+    next_sample_ms = now_ms + SAMPLE_PERIOD_MS;
+  }
 
 }
