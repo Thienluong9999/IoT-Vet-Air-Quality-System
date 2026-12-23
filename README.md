@@ -12,7 +12,9 @@ In veterinary clinics, staff adapt to persistent odors over time, so manual chec
 
 ## System Architecture
 
-Interactive diagram: [docs/Project_structure.html](docs/Project_structure.html)
+![System Structure](Firmware_esp32/hardware/systemStructure.png)
+
+HTML architecture diagram (download and open locally to view): [docs/Project_structure.html](docs/Project_structure.html)
 
 ```text
 ESP32 (Dual-Core FreeRTOS)
@@ -123,12 +125,15 @@ On first boot, connect to Wi-Fi AP **`ESP32_AirQuality`** (password: **`12345678
 
 ---
 
+## Hardware Setup
+
+![Hardware Setup](Firmware_esp32/hardware/hardware.png)
+
 ## Notes & Known Limitations
 
-- MQ readings are **raw ADC values**, not calibrated ppm — thresholds are relative to the sensor's own baseline.
+- MQ readings are **raw ADC values**, not calibrated ppm; thresholds are relative to the sensor's own baseline.
 - Live 2026 logs use a wider seed range (`MQ_MIN_SEED` / `MQ_MAX_SEED`) than `TD3`, so `gas_index_pct` is quieter; recalibrate bounds if you deploy on a new sensor unit.
 - `WiFiClientSecure.setInsecure()` is used for HTTPS uploads to Google Apps Script.
-- `MLTrain_Notebook/Notebook/ML/ReviewData.ipynb` has its offline Excel loader commented out (`df_raw`).
 - `Dashboard/Backend/db.js` caches prepared statements so `better-sqlite3` runs stably on Node.js v24+.
 
 ---
